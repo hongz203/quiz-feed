@@ -26,8 +26,8 @@ def sample() -> Image.Image:
 
 def to_bytes(img: Image.Image, dither: bool) -> bytes:
     img = ImageOps.exif_transpose(img)  # phone photos carry a rotation flag
-    img = img.convert("L")
-    img.thumbnail((W, H))
+    img = ImageOps.autocontrast(img.convert("L"), cutoff=1)  # stretch washed-out photos
+    img.thumbnail((W, H), Image.LANCZOS)
     canvas = Image.new("L", (W, H), 255)
     canvas.paste(img, ((W - img.width) // 2, (H - img.height) // 2))
     bw = canvas.convert("1", dither=Image.FLOYDSTEINBERG if dither else Image.NONE)
