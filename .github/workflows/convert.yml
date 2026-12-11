@@ -1,0 +1,49 @@
+name: Convert quiz image
+
+# Upload a png/jpg into incoming/ (GitHub web or mobile app) and this converts the newest
+# one to the 15000-byte bitmap quiz.bin that the ESP32 board downloads.
+on:
+  push:
+    branches: [main]
+    paths: ["incoming/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: Convert newest image
+        run: |
+          # Newest added/modified image in this push; fall back to the last one added to the repo.
+          before="${{ github.event.before }}"
+          if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ]; then
+            img=$(git diff --name-only --diff-filter=AM "$before" "${{ github.sha }}" -- incoming/ | grep -iE '\.(png|jpe?g|bmp|gif|webp)$' | tail -n 1 || true)
+          fi
+          if [ -z "${img:-}" ]; then
+            img=$(git log --diff-filter=A --name-only --format= -- incoming/ | grep -iE '\.(png|jpe?g|bmp|gif|webp)$' | head -n 1 || true)
+          fi
+          [ -n "$img" ] || { echo "no image found in incoming/"; exit 1; }
+          echo "converting: $img"
+          # Text quizzes look best without dithering; put "photo" in the file name to dither (pictures).
+          flags="--no-dither"
+          case "$img" in *photo*) flags="";; esac
+          python tools/img2bitmap.py "$img" quiz.bin $flags
+          test "$(stat -c %s quiz.bin)" = 15000
+      - name: Commit quiz.bin
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add quiz.bin
+          git diff --cached --quiet && { echo "quiz.bin unchanged"; exit 0; }
+          git commit -m "Update quiz.bin"
+          git push
