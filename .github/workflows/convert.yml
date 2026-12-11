@@ -30,9 +30,10 @@ jobs:
             img=$(git diff --name-only --diff-filter=AM "$before" "${{ github.sha }}" -- incoming/ | grep -iE '\.(png|jpe?g|bmp|gif|webp)$' | tail -n 1 || true)
           fi
           if [ -z "${img:-}" ]; then
-            img=$(git log --diff-filter=A --name-only --format= -- incoming/ | grep -iE '\.(png|jpe?g|bmp|gif|webp)$' | head -n 1 || true)
+            img=$(git ls-files incoming/ | grep -iE '\.(png|jpe?g|bmp|gif|webp)$' | tail -n 1 || true)
           fi
-          [ -n "$img" ] || { echo "no image found in incoming/"; exit 1; }
+          # Deleting images (or an empty folder) is fine: keep the current quiz.bin.
+          [ -n "${img:-}" ] && [ -f "$img" ] || { echo "no image to convert, keeping quiz.bin"; exit 0; }
           echo "converting: $img"
           # Text quizzes look best without dithering; put "photo" in the file name to dither (pictures).
           flags="--no-dither"
